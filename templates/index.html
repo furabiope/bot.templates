@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Procesador de Excels</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <h1>Procesador de Archivos Excel</h1>
+        
+        <form id="uploadForm" enctype="multipart/form-data">
+            <div class="form-group">
+                <label for="file">Seleccionar archivo Excel:</label>
+                <input type="file" id="file" name="file" accept=".xlsx,.xls" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="processor">Tipo de procesamiento:</label>
+                <select id="processor" name="processor" required>
+                    <option value="temu">TEMU</option>
+                    <option value="mail">MAIL</option>
+                </select>
+            </div>
+            
+            <button type="submit">Procesar Archivo</button>
+        </form>
+        
+        <div id="loading" class="hidden">
+            <p>Procesando archivo, por favor espere...</p>
+        </div>
+        
+        <div id="error" class="hidden error"></div>
+    </div>
+
+    <script>
+        document.getElementById('uploadForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const formData = new FormData();
+            const fileInput = document.getElementById('file');
+            const processorSelect = document.getElementById('processor');
+            const loading = document.getElementById('loading');
+            const error = document.getElementById('error');
+            
+            formData.append('file', fileInput.files[0]);
+            formData.append('processor', processorSelect.value);
+            
+            loading.classList.remove('hidden');
+            error.classList.add('hidden');
+            
+            try {
+                const response = await fetch('/process', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                if (response.ok) {
+                    const blob = await response.blob();
+                    const url = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.style.display = 'none';
+                    a.href = url;
+                    a.download = 'procesado_' + fileInput.files[0].name;
+                    document.body.appendChild(a);
+                    a.click();
+                    window.URL.revokeObjectURL(url);
+                } else {
+                    const errorData = await response.json();
+                    error.textContent = errorData.error || 'Error al procesar el archivo';
+                    error.classList.remove('hidden');
+                }
+            } catch (err) {
+                error.textContent = 'Error de conexión: ' + err.message;
+                error.classList.remove('hidden');
+            } finally {
+                loading.classList.add('hidden');
+            }
+        });
+    </script>
+</body>
+</html>
